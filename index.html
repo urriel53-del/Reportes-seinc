@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reportes SEINCO - Averías</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-2: #38bdf8;
+      --border: #334155;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 96px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; font-size: 0.95rem; text-transform: uppercase;
+    }
+    select { text-transform: none; }
+    textarea { min-height: 84px; resize: vertical; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .btn {
+      background: var(--accent-2); color: #06131f; border: none; border-radius: 8px;
+      padding: 9px 12px; font-weight: 700; cursor: pointer; font-size: 0.88rem;
+    }
+    .btn-green { background: var(--accent); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #1f1300; }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #0f172a; border: 1px solid var(--border); color: var(--text);
+      border-radius: 999px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #052e16; border-color: var(--accent); font-weight: 700; }
+    .chip-del {
+      background: transparent; border: none; color: inherit; font-weight: 700;
+      cursor: pointer; padding: 0; line-height: 1; font-size: 0.95rem; opacity: 0.8;
+    }
+    .chip-del:hover { opacity: 1; }
+    .cat-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .cat-note {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-size: 0.84rem;
+    }
+    .cat-remove {
+      background: transparent; color: #fca5a5; border: none; font-weight: 700;
+      cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px;
+    }
+    pre {
+      white-space: pre-wrap; word-break: break-word; background: #060b16;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.85rem;
+    }
+    .sticky-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; background: #0b1220;
+      border-top: 1px solid var(--border); padding: 10px 14px; display: flex; gap: 8px;
+    }
+    details summary { cursor: pointer; font-weight: 700; color: var(--accent-2); }
+    .toast {
+      position: fixed; top: 14px; right: 14px; z-index: 999;
+      background: #14532d; color: #dcfce7; border: 1px solid #22c55e;
+      padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <div class="topbar">
+    <h1>Reporte de Averías · SEINCO</h1>
+    <button type="button" class="btn btn-warn btn-sm" onclick="limpiarReporte()">LIMPIAR</button>
+  </div>
+
+  <div class="card">
+    <label>ACTIVIDAD</label>
+    <div class="row">
+      <input id="actividad" placeholder="EJ. RECORRIDO, REPORTADA POR SISTEMA" />
+      <button type="button" class="btn btn-sm" onclick="guardarEtiqueta('actividad', 'actividad')">Guardar</button>
+    </div>
+    <div id="chips-actividad" class="chips"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>NÚMERO DE AVERIA</label>
+        <input id="numAveria" autocomplete="off" placeholder="EJ. 3899" />
+      </div>
+      <div>
+        <label>NÚMERO DE O.T</label>
+        <input id="numOT" value="N/A" autocomplete="off" />
+      </div>
+    </div>
+    <div style="margin-top:10px;">
+      <label>FECHA</label>
+      <input id="fecha" />
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>LÍNEA</label>
+        <select id="linea" onchange="onLineaChange()"></select>
+      </div>
+      <div>
+        <label>ESTACIÓN</label>
+        <select id="estacion" onchange="onEstacionChange()"></select>
+      </div>
+    </div>
+    <div style="margin-top:10px;">
+      <label>EQUIPO</label>
+      <select id="equipo"></select>
+    </div>
+
+    <details style="margin-top:10px;">
+      <summary>+ Agregar Línea / Estación / Equipo rápido</summary>
+      <div style="margin-top:8px;" class="row">
+        <input id="newLinea" placeholder="LÍNEA" />
+        <input id="newEstacion" placeholder="ESTACIÓN" />
+        <input id="newEquipo" placeholder="EQUIPO" />
+        <button type="button" class="btn btn-sm btn-green" onclick="agregarCatalogo()">Añadir</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <label>LLEGADA</label>
+    <div class="row">
+      <input id="llegada" placeholder="HH:MM" />
+      <button type="button" class="btn btn-sm" onclick="setHora('llegada')">Hora actual</button>
+    </div>
+    <div style="margin-top:8px;">
+      <label>RECIBE LLEGADA</label>
+      <div class="row">
+        <input id="recibeLlegada" placeholder="NOMBRE DE QUIEN RECIBE" />
+        <button type="button" class="btn btn-sm" onclick="guardarEtiqueta('recibe', 'recibeLlegada')">Guardar</button>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <label>BAJA</label>
+      <div class="row">
+        <input id="baja" placeholder="HH:MM" />
+        <button type="button" class="btn btn-sm" onclick="setHora('baja')">Hora actual</button>
+      </div>
+    </div>
+    <div style="margin-top:8px;">
+      <label>RECIBE BAJA</label>
+      <div class="row">
+        <input id="recibeBaja" placeholder="NOMBRE DE QUIEN RECIBE" />
+        <button type="button" class="btn btn-sm" onclick="guardarEtiqueta('recibe', 'recibeBaja')">Guardar</button>
+      </div>
+      <div id="chips-recibe" class="chips"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>CATEGORÍA DE LA FALLA</label>
+    <select id="catSelect" onchange="agregarCategoriaDesdeSelect()">
+      <option value="">-- ELIGE UNA CATEGORÍA --</option>
+    </select>
+    <div id="catNotes" class="cat-notes"></div>
+  </div>
+
+  <div class="card">
+    <label>INTERVENCIÓN · ANTES</label>
+    <textarea id="antes" onkeydown="handleBullets(event, this)"></textarea>
+
+    <label style="margin-top:10px;">INTERVENCIÓN · DURANTE</label>
+    <textarea id="durante" onkeydown="handleBullets(event, this)"></textarea>
+
+    <label style="margin-top:10px;">INTERVENCIÓN · DESPUÉS</label>
+    <div class="row" style="margin-bottom:6px;">
+      <select id="despuesModo" onchange="onPresetChange('despuesModo','despues','SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE','EL EQUIPO QUEDA FUERA DE SERVICIO')">
+        <option value="default">Por defecto: Se monitorea</option>
+        <option value="oos">El equipo queda fuera de servicio</option>
+        <option value="manual">Escribir manualmente</option>
+      </select>
+    </div>
+    <textarea id="despues" onkeydown="handleBullets(event, this)">SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE</textarea>
+  </div>
+
+  <div class="card">
+    <label>REEMPLAZO DE COMPONENTES</label>
+    <div class="row" style="margin-bottom:6px;">
+      <select id="compModo" onchange="onPresetChange('compModo','componentes','N/A','')">
+        <option value="default">N/A</option>
+        <option value="manual">Escribir componente</option>
+      </select>
+    </div>
+    <input id="componentes" value="N/A" />
+
+    <label style="margin-top:10px;">CONDICIÓN ACTUAL</label>
+    <div class="row" style="margin-bottom:6px;">
+      <select id="condModo" onchange="onPresetChange('condModo','condicion','EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE','EL EQUIPO QUEDA FUERA DE SERVICIO')">
+        <option value="default">Por defecto: Funciona a satisfacción</option>
+        <option value="oos">El equipo queda fuera de servicio</option>
+        <option value="manual">Escribir manualmente</option>
+      </select>
+    </div>
+    <input id="condicion" value="EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE" />
+  </div>
+
+  <div class="card">
+    <label>SUPERVISIÓN STC</label>
+    <div class="row">
+      <input id="supSTC" value="N/A" />
+      <button type="button" class="btn btn-sm" onclick="guardarEtiqueta('supSTC', 'supSTC')">Guardar</button>
+    </div>
+    <div id="chips-supSTC" class="chips"></div>
+
+    <label style="margin-top:10px;">SUPERVISIÓN TRÓPICO</label>
+    <div class="row">
+      <input id="supTropico" value="N/A" />
+      <button type="button" class="btn btn-sm" onclick="guardarEtiqueta('supTropico', 'supTropico')">Guardar</button>
+    </div>
+    <div id="chips-supTropico" class="chips"></div>
+
+    <label style="margin-top:10px;">TÉCNICO SEINCO</label>
+    <div class="row">
+      <input id="nuevoTecnico" placeholder="AGREGAR COMPAÑERO" />
+      <button type="button" class="btn btn-sm" onclick="agregarTecnico()">Agregar</button>
+    </div>
+    <div id="chips-tecnicos" class="chips"></div>
+  </div>
+
+  <div class="card">
+    <label>VISTA PREVIA</label>
+    <pre id="preview"></pre>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>REPORTES GUARDADOS</summary>
+      <div style="margin-top:10px;">
+        <div class="row">
+          <input id="nombrePlantilla" placeholder="EJ. SE PASÓ HACIA ARRIBA" />
+          <button type="button" class="btn btn-sm btn-green" onclick="guardarPlantilla()">Guardar</button>
+        </div>
+        <div id="listaPlantillas" class="cat-notes" style="margin-top:10px;"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="sticky-bar">
+    <button type="button" class="btn btn-green" style="flex:2;" onclick="copiarParaWhatsApp()">COPIAR PARA WHATSAPP</button>
+    <button type="button" class="btn btn-ghost" onclick="enviarWhatsApp()">WhatsApp</button>
+  </div>
+
+  <script>
+    const CATEGORIAS = [
+      "VARIACION DE VOLTAJE", "PUERTAS BLOQUEADAS O DESAJUSTADAS", "SIN FALLA / FALSA ALARMA",
+      "OBSTRUCCION (BASURA/FOTOCELDAS/SARDINEL)", "TARJETA ELECTRONICA DANADA", "DESNIVELACION DE CABINA",
+      "PERSONAS ATRAPADAS / RESCATE DE USUARIOS", "BOTON / BOTONERA / LLAMADA DE CABINA", "VARIADOR DE FRECUENCIA",
+      "FALSO CONTACTO / CABLEADO", "BIESTABLES / INDUCTORES / IMANES / SENSORES", "CONTACTORES / RELEVADORES DANADOS",
+      "FILTRACION DE AGUA / HUMEDAD", "SEGURIDADES / PREFINALES / FINALES DE CARRERA",
+      "AJUSTE DE MECANISMOS (MORDAZAS/MICROS/RODILLOS/PINZAS/RIELES)", "PASAMANOS / PELDANO (ESCALERAS)",
+      "PANEL DE CONTROL / TABLERO PRINCIPAL", "CRISTAL / MOLDURA / ACABADOS DE CABINA",
+      "FALLA INTERMITENTE / ERROR DE CODIGO", "BASCULA / SOBREPESO", "RECONOCIMIENTO DE CUBO (RUTINA)",
+      "PISO DANADO", "SISTEMA DE FRENOS", "OTRAS FALLAS", "MOTOR / ROTOR"
+    ];
+
+    const DEFAULT_CATALOGO = {
+      "1": {
+        "PANTITLÁN": ["1-PAN-1E-OV", "1-PAN-2E-OV"],
+        "ZARAGOZA": ["1-ZAR-1E-IM", "1-ZAR-2E-IM"],
+        "GÓMEZ FARÍAS": ["1-GOF-1E-IM", "1-GOF-2E-IM"],
+        "BOULEVARD PUERTO AÉREO": ["1-BPA-1E-IM", "1-BPA-2E-IM"],
+        "BALBUENA": ["1-BAB-1E-IM", "1-BAB-2E-IM"],
+        "MOCTEZUMA": ["1-MOC-1E-IM", "1-MOC-2E-IM"],
+        "SAN LÁZARO": ["1-SLA-1E-IM", "1-SLA-2E-IM"],
+        "CANDELARIA": ["1-CAN-1E-IM", "1-CAN-2E-IM"],
+        "MERCED": ["1-MER-1E-IM", "1-MER-2E-IM"],
+        "PINO SUÁREZ": ["1-PIN-1E-TH", "1-PIN-2E-TH"],
+        "ISABEL LA CATÓLICA": ["1-ISL-1E-IM", "1-ISL-2E-IM"],
+        "SALTO DEL AGUA": ["1-SAL-2E-IM", "1-SAL-1E-IM"],
+        "BALDERAS": ["1-BAL-1E-TH", "1-BAL-11S"],
+        "CUAUHTÉMOC": ["1-CUA-1E-IM", "1-CUA-2E-IM"],
+        "INSURGENTES": ["1-INS-1E-IM", "1-INS-2E-IM"],
+        "SEVILLA": ["1-SEV-1E-IM", "1-SEV-2E-IM"],
+        "CHAPULTEPEC": ["1-CHP-1E-IM", "1-CHP-2E-IM", "1-CHP-3E-IM", "1-CHP-4E-IM"],
+        "JUANACATLÁN": ["1-JUA-1E-IM", "1-JUA-2E-IM"],
+        "TACUBAYA": ["1-TY-1E-IM", "1-TY-2E-IM", "1-TY-3E-IM"]
+      },
+      "2": {
+        "CUATRO CAMINOS": ["2-CCA-1E-OV", "2-CCA-2E-OV"],
+        "REVOLUCIÓN": ["2-REV-1E-TH", "2-REV-2E-TH"],
+        "ZÓCALO / TENOCHTITLAN": ["2-ZOC-1E-IM", "2-ZOC-2E-IM", "2-ZOC-1E-TH"],
+        "PINO SUÁREZ": ["2-PIN-2E-IM", "2-PIN-1E-TH"],
+        "CHABACANO": ["2-CHA-1E-OV", "2-CHA-2E-OV", "2-CHA-3E-OV", "2-CHA-4E-OV"],
+        "XOLA": ["2-XOL-1E-IM", "2-XOL-2E-IM", "2-XOL-3E-IM"]
+      },
+      "3": {
+        "CENTRO MÉXICO": ["3-CEM-1E-TH"],
+        "HOSPITAL GENERAL": ["3-HOS-1E-TH", "3-HOS-2E-TH"],
+        "BALDERAS": ["3-BAL-1E-IM", "3-BAL-2E-TH", "3-BAL-3E-TH"],
+        "JUÁREZ": ["3-JUA-EA02-IM", "3-JUA-EA01-IM", "1742", "1743"]
+      },
+      "5": {
+        "POLITÉCNICO": ["5-POL-3E-IM", "5-POL-1E-IM", "5-POL-2E-IM"],
+        "AUTOBUSES DEL NORTE": ["5-AUN-1E-IM", "5-AUN-3E-IM", "5-AUN-2E-IM"],
+        "LA RAZA": ["5-LAR-1E-IM", "5-LAR-2E-IM"]
+      },
+      "9": {
+        "CIUDAD DEPORTIVA": ["9-CID-1E-IM", "9-CID-2E-IM", "9-CID-3E-IM"],
+        "CENTRO MÉXICO": ["9-CEM-1E-TH", "9-CEM-2E-IM", "9-CEM-3E-OV"],
+        "VELÓDROMO": ["9-VEL-1E-IM"],
+        "CHABACANO": ["9-CHA-1E-OV", "9-CHA-2E-OV"]
+      },
+      "A": {
+        "PANTITLÁN": ["A-PAN-1E-OV", "A-PAN-2E-OV"],
+        "TEPALCATES": ["A-TEP-1E-OV"],
+        "SANTA MARTA": ["A-SMA-1E-OV", "A-SMA-2E-OV"],
+        "LOS REYES / LA PAZ": ["A-LPA-1E-OV", "A-LPA-2E-OV", "A-LPA-3E-OV"]
+      },
+      "B": {
+        "CIUDAD AZTECA": ["B-CAZ-1E-OV", "B-CAZ-2E-OV"],
+        "PLAZA ARAGÓN": ["B-PLA-1E-OV"],
+        "ECATEPEC": ["B-ECA-1E-OV", "B-ECA-2E-OV", "B-ECA-3E-OV"],
+        "VILLA DE ARAGÓN": ["B-VAR-1E-OV", "B-VAR-2E-OV", "B-VAR-3E-OV"],
+        "OCEANÍA": ["B-OCE-1E-IM", "B-OCE-2E-IM"],
+        "SAN LÁZARO": ["B-SLA-1E-OV", "B-SLA-2E-OV", "B-SLA-1E-IM", "B-SLA-2E-IM"],
+        "BUENAVISTA": ["B-BUE-1E-TH", "B-BUE-2E-TH"]
+      }
+    };
+
+    const TAG_KEYS = {
+      actividad: "seinco_tag_act",
+      recibe: "seinco_tag_rec",
+      supSTC: "seinco_tag_stc",
+      supTropico: "seinco_tag_trop"
+    };
+
+    const store = {
+      get: (k, def) => {
+        try { return JSON.parse(localStorage.getItem(k) || "null") ?? def; }
+        catch { return def; }
+      },
+      set: (k, v) => {
+        try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+      }
+    };
+
+    let catalogo = store.get("seinco_cat_v7", DEFAULT_CATALOGO);
+    let tags = {
+      actividad: store.get(TAG_KEYS.actividad, ["RECORRIDO", "REPORTADA POR SISTEMA"]),
+      recibe: store.get(TAG_KEYS.recibe, ["IRIS PIMENTEL", "MELINA JIMÉNEZ"]),
+      supSTC: store.get(TAG_KEYS.supSTC, ["N/A"]),
+      supTropico: store.get(TAG_KEYS.supTropico, ["N/A"])
+    };
+    let tecnicos = store.get("seinco_tec", ["URIEL VARELA"]);
+    let tecnicosActivos = new Set(["URIEL VARELA"]);
+    let categoriasElegidas = [];
+    let plantillas = store.get("seinco_plantillas", []);
+
+    function sortEquipos(lista) {
+      return [...lista].sort((a, b) => {
+        const ma = a.match(/(\d+)\s*E/i);
+        const mb = b.match(/(\d+)\s*E/i);
+        if (ma && mb) {
+          const na = Number(ma[1]);
+          const nb = Number(mb[1]);
+          if (na !== nb) return na - nb;
+        } else if (ma && !mb) return -1;
+        else if (!ma && mb) return 1;
+        return a.localeCompare(b, "es", { numeric: true, sensitivity: "base" });
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2000);
+    }
+
+    function fechaLargaES() {
+      const d = new Date();
+      const s = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      return s.replace(/ de (\d{4})$/, " del $1").toUpperCase();
+    }
+
+    function setHora(id) {
+      const d = new Date();
+      document.getElementById(id).value = d.toTimeString().slice(0, 5);
+      renderPreview();
+    }
+
+    function handleBullets(e, el) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const start = el.selectionStart;
+        const val = el.value;
+        const insert = (val ? "\n" : "") + "• ";
+        el.value = val.slice(0, start) + insert + val.slice(el.selectionEnd);
+        el.selectionStart = el.selectionEnd = start + insert.length;
+        renderPreview();
+      }
+    }
+
+    function onPresetChange(selId, targetId, defText, oosText) {
+      const mode = document.getElementById(selId).value;
+      const target = document.getElementById(targetId);
+      if (mode === "default") target.value = defText;
+      else if (mode === "oos") target.value = oosText;
+      else target.value = "";
+      renderPreview();
+    }
+
+    function renderCategoriasSelect() {
+      const sel = document.getElementById("catSelect");
+      sel.innerHTML = `<option value="">-- ELIGE UNA CATEGORÍA --</option>` +
+        CATEGORIAS.map((name, idx) => `<option value="${idx + 1}">${idx + 1} - ${name}</option>`).join("");
+    }
+
+    function agregarCategoriaDesdeSelect() {
+      const sel = document.getElementById("catSelect");
+      const num = Number(sel.value);
+      if (!num) return;
+      if (!categoriasElegidas.includes(num)) {
+        categoriasElegidas.push(num);
+        categoriasElegidas.sort((a, b) => a - b);
+        renderCategoriaNotas();
+        renderPreview();
+      }
+      sel.value = "";
+    }
+
+    function quitarCategoria(num) {
+      categoriasElegidas = categoriasElegidas.filter(n => n !== num);
+      renderCategoriaNotas();
+      renderPreview();
+    }
+
+    function renderCategoriaNotas() {
+      const box = document.getElementById("catNotes");
+      box.innerHTML = "";
+      categoriasElegidas.forEach(num => {
+        const row = document.createElement("div");
+        row.className = "cat-note";
+        const span = document.createElement("span");
+        span.innerHTML = `<strong>${num}</strong> - ${CATEGORIAS[num - 1]}`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-remove";
+        btn.textContent = "×";
+        btn.onclick = () => quitarCategoria(num);
+        row.append(span, btn);
+        box.appendChild(row);
+      });
+    }
+
+    function renderCatalogo() {
+      const lineaSel = document.getElementById("linea");
+      const lineas = Object.keys(catalogo);
+      const prevL = lineaSel.value;
+      lineaSel.innerHTML = lineas.map(l => `<option value="${l}">LÍNEA ${l}</option>`).join("");
+      if (prevL && catalogo[prevL]) lineaSel.value = prevL;
+      onLineaChange();
+    }
+
+    function onLineaChange() {
+      const l = document.getElementById("linea").value;
+      const estSel = document.getElementById("estacion");
+      const estaciones = Object.keys(catalogo[l] || {});
+      estSel.innerHTML = estaciones.map(e => `<option value="${e}">${e}</option>`).join("");
+      onEstacionChange();
+    }
+
+    function onEstacionChange() {
+      const l = document.getElementById("linea").value;
+      const e = document.getElementById("estacion").value;
+      const eqSel = document.getElementById("equipo");
+      const equipos = sortEquipos((catalogo[l] && catalogo[l][e]) || []);
+      eqSel.innerHTML = equipos.map(eq => `<option value="${eq}">${eq}</option>`).join("");
+      renderPreview();
+    }
+
+    function agregarCatalogo() {
+      const l = document.getElementById("newLinea").value.trim().toUpperCase();
+      const e = document.getElementById("newEstacion").value.trim().toUpperCase();
+      const eq = document.getElementById("newEquipo").value.trim().toUpperCase();
+      if (!l || !e || !eq) return;
+      catalogo[l] = catalogo[l] || {};
+      catalogo[l][e] = catalogo[l][e] || [];
+      if (!catalogo[l][e].includes(eq)) catalogo[l][e].push(eq);
+      catalogo[l][e] = sortEquipos(catalogo[l][e]);
+      store.set("seinco_cat_v7", catalogo);
+      renderCatalogo();
+      document.getElementById("linea").value = l;
+      onLineaChange();
+      document.getElementById("estacion").value = e;
+      onEstacionChange();
+      document.getElementById("equipo").value = eq;
+      showToast("Equipo agregado");
+      renderPreview();
+    }
+
+    function guardarEtiqueta(kind, inputId) {
+      const val = document.getElementById(inputId).value.trim().toUpperCase();
+      if (!val) return;
+      if (!tags[kind].includes(val)) {
+        tags[kind].push(val);
+        store.set(TAG_KEYS[kind], tags[kind]);
+      }
+      renderChips();
+      showToast("Guardado");
+      renderPreview();
+    }
+
+    function borrarEtiqueta(kind, valor) {
+      tags[kind] = tags[kind].filter(t => t !== valor);
+      store.set(TAG_KEYS[kind], tags[kind]);
+      renderChips();
+      showToast("Eliminado");
+    }
+
+    function agregarTecnico() {
+      const inp = document.getElementById("nuevoTecnico");
+      const name = inp.value.trim().toUpperCase();
+      if (!name) return;
+      if (!tecnicos.includes(name)) {
+        tecnicos.push(name);
+        store.set("seinco_tec", tecnicos);
+      }
+      tecnicosActivos.add(name);
+      inp.value = "";
+      renderChips();
+      showToast("Técnico agregado");
+      renderPreview();
+    }
+
+    function borrarTecnico(name) {
+      if (name === "URIEL VARELA") return;
+      tecnicos = tecnicos.filter(t => t !== name);
+      tecnicosActivos.delete(name);
+      store.set("seinco_tec", tecnicos);
+      renderChips();
+      renderPreview();
+      showToast("Eliminado");
+    }
+
+    function makeChip(label, isActive, onSelect, onDelete) {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (isActive ? " active" : "");
+      const text = document.createElement("span");
+      text.textContent = label;
+      chip.appendChild(text);
+      chip.onclick = onSelect;
+      if (onDelete) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "chip-del";
+        del.textContent = "×";
+        del.onclick = (ev) => { ev.stopPropagation(); onDelete(); };
+        chip.appendChild(del);
+      }
+      return chip;
+    }
+
+    function renderChips() {
+      const fill = (id, kind, applyFn) => {
+        const box = document.getElementById(id);
+        box.innerHTML = "";
+        tags[kind].forEach(t => {
+          box.appendChild(makeChip(t, false, () => { applyFn(t); renderPreview(); }, () => borrarEtiqueta(kind, t)));
+        });
+      };
+
+      fill("chips-actividad", "actividad", t => { document.getElementById("actividad").value = t; });
+      fill("chips-recibe", "recibe", t => {
+        if (!document.getElementById("recibeLlegada").value) document.getElementById("recibeLlegada").value = t;
+        else document.getElementById("recibeBaja").value = t;
+      });
+      fill("chips-supSTC", "supSTC", t => { document.getElementById("supSTC").value = t; });
+      fill("chips-supTropico", "supTropico", t => { document.getElementById("supTropico").value = t; });
+
+      const tecBox = document.getElementById("chips-tecnicos");
+      tecBox.innerHTML = "";
+      tecnicos.forEach(t => {
+        const active = tecnicosActivos.has(t);
+        const onDel = t === "URIEL VARELA" ? null : () => borrarTecnico(t);
+        tecBox.appendChild(makeChip(t, active, () => {
+          if (t === "URIEL VARELA") return;
+          if (tecnicosActivos.has(t)) tecnicosActivos.delete(t);
+          else tecnicosActivos.add(t);
+          renderChips();
+          renderPreview();
+        }, onDel));
+      });
+    }
+
+    function guardarPlantilla() {
+      const nombre = document.getElementById("nombrePlantilla").value.trim().toUpperCase();
+      if (!nombre) { showToast("Escribe un nombre"); return; }
+      const data = {
+        nombre,
+        categorias: [...categoriasElegidas],
+        antes: document.getElementById("antes").value.trim().toUpperCase(),
+        durante: document.getElementById("durante").value.trim().toUpperCase(),
+        despues: document.getElementById("despues").value.trim().toUpperCase(),
+        componentes: document.getElementById("componentes").value.trim().toUpperCase() || "N/A",
+        condicion: document.getElementById("condicion").value.trim().toUpperCase()
+      };
+      const idx = plantillas.findIndex(p => p.nombre === nombre);
+      if (idx >= 0) plantillas[idx] = data;
+      else plantillas.push(data);
+      store.set("seinco_plantillas", plantillas);
+      document.getElementById("nombrePlantilla").value = "";
+      renderPlantillas();
+      showToast("Reporte guardado");
+    }
+
+    function cargarPlantilla(idx) {
+      const p = plantillas[idx];
+      if (!p) return;
+      categoriasElegidas = [...(p.categorias || [])];
+      renderCategoriaNotas();
+      document.getElementById("antes").value = p.antes || "";
+      document.getElementById("durante").value = p.durante || "";
+      document.getElementById("despues").value = p.despues || "";
+      document.getElementById("componentes").value = p.componentes || "N/A";
+      document.getElementById("condicion").value = p.condicion || "";
+      renderPreview();
+      showToast("Datos cargados");
+    }
+
+    function borrarPlantilla(idx) {
+      plantillas.splice(idx, 1);
+      store.set("seinco_plantillas", plantillas);
+      renderPlantillas();
+      showToast("Eliminado");
+    }
+
+    function renderPlantillas() {
+      const box = document.getElementById("listaPlantillas");
+      box.innerHTML = "";
+      if (!plantillas.length) {
+        box.innerHTML = `<div style="color:var(--muted);font-size:0.82rem;">Sin reportes guardados</div>`;
+        return;
+      }
+      plantillas.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "cat-note";
+        row.style.cursor = "pointer";
+        row.onclick = () => cargarPlantilla(idx);
+        const span = document.createElement("span");
+        span.innerHTML = `<strong>${p.nombre}</strong>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-remove";
+        btn.textContent = "×";
+        btn.onclick = (ev) => { ev.stopPropagation(); borrarPlantilla(idx); };
+        row.append(span, btn);
+        box.appendChild(row);
+      });
+    }
+
+    function limpiarReporte() {
+      document.getElementById("actividad").value = "";
+      document.getElementById("numAveria").value = "";
+      document.getElementById("numOT").value = "N/A";
+      document.getElementById("fecha").value = fechaLargaES();
+      document.getElementById("llegada").value = "";
+      document.getElementById("recibeLlegada").value = "";
+      document.getElementById("baja").value = "";
+      document.getElementById("recibeBaja").value = "";
+      categoriasElegidas = [];
+      renderCategoriaNotas();
+      document.getElementById("antes").value = "";
+      document.getElementById("durante").value = "";
+      document.getElementById("despuesModo").value = "default";
+      document.getElementById("despues").value = "SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE";
+      document.getElementById("compModo").value = "default";
+      document.getElementById("componentes").value = "N/A";
+      document.getElementById("condModo").value = "default";
+      document.getElementById("condicion").value = "EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE";
+      document.getElementById("supSTC").value = "N/A";
+      document.getElementById("supTropico").value = "N/A";
+      tecnicosActivos = new Set(["URIEL VARELA"]);
+      renderChips();
+      renderPreview();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      showToast("Reporte limpio");
+    }
+
+    function buildReport() {
+      const cats = categoriasElegidas.map(num => `${num} - ${CATEGORIAS[num - 1]}`).join("\n");
+      const act = document.getElementById("actividad").value.trim().toUpperCase();
+      const tecs = ["URIEL VARELA", ...[...tecnicosActivos].filter(t => t !== "URIEL VARELA")].join("\n");
+      const code = (txt) => "*" + "`" + txt + "`" + "*";
+
+      return [
+        `*ACTIVIDAD* ${act}`,
+        `*NÚMERO DE AVERIA:* ${document.getElementById("numAveria").value.trim().toUpperCase()}`,
+        `*NÚMERO DE O.T:* ${document.getElementById("numOT").value.trim().toUpperCase() || "N/A"}`,
+        `*FECHA:* ${document.getElementById("fecha").value.trim().toUpperCase()}`,
+        `*LÍNEA:* ${document.getElementById("linea").value}`,
+        `*ESTACIÓN:* ${document.getElementById("estacion").value}`,
+        `*EQUIPO:* ${document.getElementById("equipo").value}`,
+        `*LLEGADA* ${document.getElementById("llegada").value.trim()}`,
+        `*RECIBE:* ${document.getElementById("recibeLlegada").value.trim().toUpperCase()}`,
+        `*BAJA:* ${document.getElementById("baja").value.trim()}`,
+        `*RECIBE:* ${document.getElementById("recibeBaja").value.trim().toUpperCase()}`,
+        `*CATEGORIA DE LA FALLA*\n${cats}`,
+        ``,
+        code("INTERVENCIÓN:"),
+        ``,
+        code("ANTES:"),
+        document.getElementById("antes").value.trim().toUpperCase(),
+        ``,
+        code("DURANTE:"),
+        document.getElementById("durante").value.trim().toUpperCase(),
+        ``,
+        code("DESPUES:"),
+        document.getElementById("despues").value.trim().toUpperCase(),
+        ``,
+        code("REEMPLAZO DE COMPONENTES:"),
+        document.getElementById("componentes").value.trim().toUpperCase() || "N/A",
+        ``,
+        code("CONDICIÓN ACTUAL:"),
+        document.getElementById("condicion").value.trim().toUpperCase(),
+        ``,
+        code("SUPERVISIÓN STC:"),
+        document.getElementById("supSTC").value.trim().toUpperCase() || "N/A",
+        ``,
+        code("SUPERVISIÓN TRÓPICO:"),
+        document.getElementById("supTropico").value.trim().toUpperCase() || "N/A",
+        ``,
+        code("TÉCNICO SEINCO:"),
+        tecs
+      ].join("\n");
+    }
+
+    function renderPreview() {
+      document.getElementById("preview").textContent = buildReport();
+    }
+
+    async function copiarParaWhatsApp() {
+      const txt = buildReport();
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("Copiado para WhatsApp");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Copiado para WhatsApp");
+      }
+    }
+
+    function enviarWhatsApp() {
+      window.open(`https://wa.me/?text=${encodeURIComponent(buildReport())}`, "_blank");
+    }
+
+    document.getElementById("fecha").value = fechaLargaES();
+    renderCategoriasSelect();
+    renderCatalogo();
+    renderChips();
+    renderPlantillas();
+    document.querySelectorAll("input, textarea, select").forEach(el => {
+      el.addEventListener("input", () => {
+        if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+          const pos = el.selectionStart;
+          const upper = el.value.toUpperCase();
+          if (el.value !== upper) {
+            el.value = upper;
+            el.selectionStart = el.selectionEnd = pos;
+          }
+        }
+        renderPreview();
+      });
+    });
+    renderPreview();
+  </script>
+</body>
+</html>
