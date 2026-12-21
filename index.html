@@ -343,6 +343,7 @@
       supSTC: "seinco_tag_stc",
       supTropico: "seinco_tag_trop"
     };
+    const DRAFT_KEY = "seinco_borrador_v1";
 
     const store = {
       get: (k, def) => {
@@ -351,6 +352,9 @@
       },
       set: (k, v) => {
         try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+      },
+      del: (k) => {
+        try { localStorage.removeItem(k); } catch {}
       }
     };
 
@@ -365,6 +369,96 @@
     let tecnicosActivos = new Set(["URIEL VARELA"]);
     let categoriasElegidas = [];
     let plantillas = store.get("seinco_plantillas", []);
+    let isRestoringDraft = false;
+    let draftTimer = null;
+
+    function guardarBorrador() {
+      if (isRestoringDraft) return;
+      const draft = {
+        updatedAt: Date.now(),
+        actividad: document.getElementById("actividad").value,
+        numAveria: document.getElementById("numAveria").value,
+        numOT: document.getElementById("numOT").value,
+        fecha: document.getElementById("fecha").value,
+        linea: document.getElementById("linea").value,
+        estacion: document.getElementById("estacion").value,
+        equipo: document.getElementById("equipo").value,
+        llegada: document.getElementById("llegada").value,
+        recibeLlegada: document.getElementById("recibeLlegada").value,
+        baja: document.getElementById("baja").value,
+        recibeBaja: document.getElementById("recibeBaja").value,
+        categorias: [...categoriasElegidas],
+        antes: document.getElementById("antes").value,
+        durante: document.getElementById("durante").value,
+        despuesModo: document.getElementById("despuesModo").value,
+        despues: document.getElementById("despues").value,
+        compModo: document.getElementById("compModo").value,
+        componentes: document.getElementById("componentes").value,
+        condModo: document.getElementById("condModo").value,
+        condicion: document.getElementById("condicion").value,
+        supSTC: document.getElementById("supSTC").value,
+        supTropico: document.getElementById("supTropico").value,
+        tecnicosActivos: [...tecnicosActivos]
+      };
+      store.set(DRAFT_KEY, draft);
+    }
+
+    function programarGuardadoBorrador() {
+      if (isRestoringDraft) return;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(guardarBorrador, 150);
+    }
+
+    function restaurarBorrador() {
+      const draft = store.get(DRAFT_KEY, null);
+      if (!draft || typeof draft !== "object") return false;
+      isRestoringDraft = true;
+      try {
+        document.getElementById("actividad").value = draft.actividad ?? "";
+        document.getElementById("numAveria").value = draft.numAveria ?? "";
+        document.getElementById("numOT").value = draft.numOT ?? "N/A";
+        document.getElementById("fecha").value = draft.fecha || fechaLargaES();
+
+        if (draft.linea && catalogo[draft.linea]) {
+          document.getElementById("linea").value = draft.linea;
+          onLineaChange();
+          if (draft.estacion && catalogo[draft.linea][draft.estacion]) {
+            document.getElementById("estacion").value = draft.estacion;
+            onEstacionChange();
+            if (draft.equipo) {
+              const eqSel = document.getElementById("equipo");
+              if ([...eqSel.options].some(o => o.value === draft.equipo)) eqSel.value = draft.equipo;
+            }
+          }
+        }
+
+        document.getElementById("llegada").value = draft.llegada ?? "";
+        document.getElementById("recibeLlegada").value = draft.recibeLlegada ?? "";
+        document.getElementById("baja").value = draft.baja ?? "";
+        document.getElementById("recibeBaja").value = draft.recibeBaja ?? "";
+
+        categoriasElegidas = Array.isArray(draft.categorias) ? draft.categorias.filter(n => n >= 1 && n <= CATEGORIAS.length) : [];
+        renderCategoriaNotas();
+
+        document.getElementById("antes").value = draft.antes ?? "";
+        document.getElementById("durante").value = draft.durante ?? "";
+        if (draft.despuesModo) document.getElementById("despuesModo").value = draft.despuesModo;
+        document.getElementById("despues").value = draft.despues ?? "SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE";
+        if (draft.compModo) document.getElementById("compModo").value = draft.compModo;
+        document.getElementById("componentes").value = draft.componentes ?? "N/A";
+        if (draft.condModo) document.getElementById("condModo").value = draft.condModo;
+        document.getElementById("condicion").value = draft.condicion ?? "EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE";
+        document.getElementById("supSTC").value = draft.supSTC ?? "N/A";
+        document.getElementById("supTropico").value = draft.supTropico ?? "N/A";
+
+        const activos = Array.isArray(draft.tecnicosActivos) ? draft.tecnicosActivos : [];
+        tecnicosActivos = new Set(["URIEL VARELA", ...activos.filter(t => tecnicos.includes(t))]);
+        renderChips();
+        return true;
+      } finally {
+        isRestoringDraft = false;
+      }
+    }
 
     function sortEquipos(lista) {
       return [...lista].sort((a, b) => {
@@ -398,6 +492,7 @@
       const d = new Date();
       document.getElementById(id).value = d.toTimeString().slice(0, 5);
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function handleBullets(e, el) {
@@ -409,6 +504,7 @@
         el.value = val.slice(0, start) + insert + val.slice(el.selectionEnd);
         el.selectionStart = el.selectionEnd = start + insert.length;
         renderPreview();
+        programarGuardadoBorrador();
       }
     }
 
@@ -419,6 +515,7 @@
       else if (mode === "oos") target.value = oosText;
       else target.value = "";
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function renderCategoriasSelect() {
@@ -436,6 +533,7 @@
         categoriasElegidas.sort((a, b) => a - b);
         renderCategoriaNotas();
         renderPreview();
+        programarGuardadoBorrador();
       }
       sel.value = "";
     }
@@ -444,6 +542,7 @@
       categoriasElegidas = categoriasElegidas.filter(n => n !== num);
       renderCategoriaNotas();
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function renderCategoriaNotas() {
@@ -488,6 +587,7 @@
       const equipos = sortEquipos((catalogo[l] && catalogo[l][e]) || []);
       eqSel.innerHTML = equipos.map(eq => `<option value="${eq}">${eq}</option>`).join("");
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function agregarCatalogo() {
@@ -508,6 +608,7 @@
       document.getElementById("equipo").value = eq;
       showToast("Equipo agregado");
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function guardarEtiqueta(kind, inputId) {
@@ -520,6 +621,7 @@
       renderChips();
       showToast("Guardado");
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function borrarEtiqueta(kind, valor) {
@@ -542,6 +644,7 @@
       renderChips();
       showToast("Técnico agregado");
       renderPreview();
+      programarGuardadoBorrador();
     }
 
     function borrarTecnico(name) {
@@ -551,6 +654,7 @@
       store.set("seinco_tec", tecnicos);
       renderChips();
       renderPreview();
+      programarGuardadoBorrador();
       showToast("Eliminado");
     }
 
@@ -577,7 +681,7 @@
         const box = document.getElementById(id);
         box.innerHTML = "";
         tags[kind].forEach(t => {
-          box.appendChild(makeChip(t, false, () => { applyFn(t); renderPreview(); }, () => borrarEtiqueta(kind, t)));
+          box.appendChild(makeChip(t, false, () => { applyFn(t); renderPreview(); programarGuardadoBorrador(); }, () => borrarEtiqueta(kind, t)));
         });
       };
 
@@ -600,6 +704,7 @@
           else tecnicosActivos.add(t);
           renderChips();
           renderPreview();
+          programarGuardadoBorrador();
         }, onDel));
       });
     }
@@ -636,6 +741,7 @@
       document.getElementById("componentes").value = p.componentes || "N/A";
       document.getElementById("condicion").value = p.condicion || "";
       renderPreview();
+      programarGuardadoBorrador();
       showToast("Datos cargados");
     }
 
@@ -671,29 +777,36 @@
     }
 
     function limpiarReporte() {
-      document.getElementById("actividad").value = "";
-      document.getElementById("numAveria").value = "";
-      document.getElementById("numOT").value = "N/A";
-      document.getElementById("fecha").value = fechaLargaES();
-      document.getElementById("llegada").value = "";
-      document.getElementById("recibeLlegada").value = "";
-      document.getElementById("baja").value = "";
-      document.getElementById("recibeBaja").value = "";
-      categoriasElegidas = [];
-      renderCategoriaNotas();
-      document.getElementById("antes").value = "";
-      document.getElementById("durante").value = "";
-      document.getElementById("despuesModo").value = "default";
-      document.getElementById("despues").value = "SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE";
-      document.getElementById("compModo").value = "default";
-      document.getElementById("componentes").value = "N/A";
-      document.getElementById("condModo").value = "default";
-      document.getElementById("condicion").value = "EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE";
-      document.getElementById("supSTC").value = "N/A";
-      document.getElementById("supTropico").value = "N/A";
-      tecnicosActivos = new Set(["URIEL VARELA"]);
-      renderChips();
-      renderPreview();
+      if (!window.confirm("¿Borrar el formulario y el borrador guardado?")) return;
+      isRestoringDraft = true;
+      try {
+        document.getElementById("actividad").value = "";
+        document.getElementById("numAveria").value = "";
+        document.getElementById("numOT").value = "N/A";
+        document.getElementById("fecha").value = fechaLargaES();
+        document.getElementById("llegada").value = "";
+        document.getElementById("recibeLlegada").value = "";
+        document.getElementById("baja").value = "";
+        document.getElementById("recibeBaja").value = "";
+        categoriasElegidas = [];
+        renderCategoriaNotas();
+        document.getElementById("antes").value = "";
+        document.getElementById("durante").value = "";
+        document.getElementById("despuesModo").value = "default";
+        document.getElementById("despues").value = "SE MONITOREA EL EQUIPO VERIFICANDO QUE NO PRESENTE ALGUNA FALLA NUEVAMENTE";
+        document.getElementById("compModo").value = "default";
+        document.getElementById("componentes").value = "N/A";
+        document.getElementById("condModo").value = "default";
+        document.getElementById("condicion").value = "EL EQUIPO QUEDA FUNCIONANDO A SATISFACCIÓN DEL CLIENTE";
+        document.getElementById("supSTC").value = "N/A";
+        document.getElementById("supTropico").value = "N/A";
+        tecnicosActivos = new Set(["URIEL VARELA"]);
+        renderChips();
+        renderPreview();
+      } finally {
+        isRestoringDraft = false;
+      }
+      store.del(DRAFT_KEY);
       window.scrollTo({ top: 0, behavior: "smooth" });
       showToast("Reporte limpio");
     }
@@ -775,20 +888,32 @@
     renderCatalogo();
     renderChips();
     renderPlantillas();
+    const restored = restaurarBorrador();
+
     document.querySelectorAll("input, textarea, select").forEach(el => {
-      el.addEventListener("input", () => {
+      const handler = () => {
         if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
           const pos = el.selectionStart;
           const upper = el.value.toUpperCase();
           if (el.value !== upper) {
             el.value = upper;
-            el.selectionStart = el.selectionEnd = pos;
+            if (typeof pos === "number") el.selectionStart = el.selectionEnd = pos;
           }
         }
         renderPreview();
-      });
+        programarGuardadoBorrador();
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
     });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") guardarBorrador();
+    });
+    window.addEventListener("pagehide", guardarBorrador);
+
     renderPreview();
+    if (restored) showToast("Borrador restaurado");
   </script>
 </body>
 </html>
